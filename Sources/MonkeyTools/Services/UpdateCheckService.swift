@@ -9,7 +9,7 @@ public final class UpdateCheckService: ObservableObject {
     }
 
     public static let primaryManifestURL = URL(string: "https://pakkawatkh.github.io/public/monkey-tools/version.json")!
-    public static let fallbackManifestURL = URL(string: "https://raw.githubusercontent.com/pakkawatkh/public/main/monkey-tools/version.json")!
+    public static let fallbackManifestURL = URL(string: "https://raw.githubusercontent.com/pakkawatkh/public/main/public/monkey-tools/version.json")!
 
     @Published public private(set) var isChecking: Bool = false
     @Published public private(set) var updateAvailable: Bool = false
@@ -50,19 +50,17 @@ public final class UpdateCheckService: ObservableObject {
             guard let self = self else { return }
             switch result {
             case .success(let info):
-                self.handleSuccessfulUpdateInfo(info, checkDate: now)
-                completion?(self.updateAvailable)
+                self.handleSuccessfulUpdateInfo(info, checkDate: now, completion: completion)
             case .failure:
                 // Try fallback
                 self.fetchManifest(from: Self.fallbackManifestURL) { [weak self] fallbackResult in
                     guard let self = self else { return }
-                    DispatchQueue.main.async {
-                        self.isChecking = false
-                        switch fallbackResult {
-                        case .success(let info):
-                            self.handleSuccessfulUpdateInfo(info, checkDate: now)
-                            completion?(self.updateAvailable)
-                        case .failure(let error):
+                    switch fallbackResult {
+                    case .success(let info):
+                        self.handleSuccessfulUpdateInfo(info, checkDate: now, completion: completion)
+                    case .failure(let error):
+                        DispatchQueue.main.async {
+                            self.isChecking = false
                             self.checkErrorMessage = error.localizedDescription
                             completion?(false)
                         }
@@ -72,7 +70,7 @@ public final class UpdateCheckService: ObservableObject {
         }
     }
 
-    private func handleSuccessfulUpdateInfo(_ info: UpdateInfo, checkDate: Date) {
+    private func handleSuccessfulUpdateInfo(_ info: UpdateInfo, checkDate: Date, completion: ((Bool) -> Void)? = nil) {
         DispatchQueue.main.async { [weak self] in
             guard let self = self else { return }
             self.isChecking = false
@@ -81,6 +79,7 @@ public final class UpdateCheckService: ObservableObject {
 
             self.latestUpdateInfo = info
             self.updateAvailable = UpdateInfo.isVersion(info.latestVersion, newerThan: self.currentAppVersion)
+            completion?(self.updateAvailable)
         }
     }
 
